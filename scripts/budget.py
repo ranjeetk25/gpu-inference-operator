@@ -86,6 +86,11 @@ def validate(week, lease, now):
         ticks += 1
     billed = ticks * quantum
     require(billed <= minutes, "rounded session exceeds time budget")
+    billed_end = (start + timedelta(minutes=billed)).astimezone(IST)
+    require(
+        start.astimezone(IST).strftime("%Y-%m") == billed_end.strftime("%Y-%m"),
+        "cross-month billing after rounding requires a revised budget",
+    )
     rate, extras = money(lease["host_usd_per_hour"]), money(lease["extra_ceiling_usd"])
     require(0 < rate <= rate_cap, "hourly ceiling exceeded")
     worst = rate * billed / 60 + extras

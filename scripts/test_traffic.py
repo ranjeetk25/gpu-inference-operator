@@ -13,12 +13,12 @@ from unittest.mock import patch
 import traffic as t
 
 
-def fixture(path, week, arm, pattern, start_utc):
+def fixture(path, week, arm, pattern, start_utc, seed=17, count=8, rate=4):
     """Create a tiny, deterministic test packet for offline integration tests only."""
     if start_utc.utcoffset() is None:
         raise ValueError("use a timezone-aware timestamp")
     start_utc = start_utc.astimezone(timezone.utc)
-    cfg = t.config(week, arm, pattern, 8, 4, 17)
+    cfg = t.config(week, arm, pattern, count, rate, seed)
     rows = [cfg]
     for entry in t.plan(cfg):
         phase, index, due, _ = entry

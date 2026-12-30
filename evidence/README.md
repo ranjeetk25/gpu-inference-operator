@@ -31,7 +31,7 @@ The repository checks physical evidence with [the replay validator](../scripts/v
 Minimum minutes for export, rollback and provider termination are W10 · 25 min, W17 · 15 min. The wrapper stops work before this reserve begins.
 
 1. Run `python3 scripts/budget.py rehearse Wxx` for a supported key. It runs the default dry path and two local teardowns. Keep the printed fingerprint with the rehearsed commit. After any workload change, rehearse again. Test the provider-specific deletion path independently, including retained disks and endpoints.
-2. Before renting, count boot, warmup, export, retries, cleanup, storage and rounding. Read `CAPS` in [budget.py](../scripts/budget.py) as minutes, whole-host USD/h and maximum all-in USD. Refuse an unverifiable rate, shared host where exclusive control is required, or an account without an independently enforced expiry. Enforce a combined USD 50 ceiling per IST calendar month across labs. Never run overlapping leases. Tuesday is off.
+2. Before renting, count boot, warmup, export, retries, cleanup, storage and rounding. Read `CAPS` in [budget.py](../scripts/budget.py) as minutes, whole-host USD/h and maximum all-in USD. Refuse an unverifiable rate, shared host where exclusive control is required, or an account without an independently enforced expiry. Enforce a combined USD 50 ceiling per IST calendar month across labs. The lease and its rounded billing interval must end in the starting IST month. Never run overlapping leases. Tuesday is off.
 3. On the isolated host point `GPU_LEASE` at an owner-only regular JSON file (mode 0600) outside this checkout. Populate the following fields from the provider and private ledger. Never put credentials in the record.
 
 ```text

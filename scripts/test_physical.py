@@ -11,19 +11,20 @@ from unittest.mock import patch
 from check_evidence import ROOT, verify
 from observe import QUERIES, validate_sample
 from verify_cdi import verify_pair
+from verify_operator import read_windows
 
 
-def sample(when, week="W17", arm="prefix", n=0):
+def sample(when, week="W17", arm="prefix", n=0, replicas=2):
     row = {"week": week, "arm": arm, "utc": when.isoformat(), "state": "complete"}
     for k in QUERIES:
-        ids = ["a" * 16, "b" * 16]
+        ids = ["a" * 16, "b" * 16][:replicas]
         value = {
             "kv_ratio": 0.7,
             "gpu_ratio": 0.6,
             "cpu_seconds": n + 0.2,
             "waiting": 5,
-            "desired": 2,
-            "available": 2,
+            "desired": replicas,
+            "available": replicas,
             "hits": n,
             "queries": n * 2,
         }[k]
@@ -177,6 +178,35 @@ class TestPhysical(unittest.TestCase):
             with self.subTest(metric=key), self.assertRaises(ValueError):
                 validate_sample(row)
 
+    def test_matched_warm_start(self):
+        start = datetime(2025, 1, 1, 0, 1, tzinfo=UTC)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "telemetry.jsonl"
+
+            def verify_start(at_start, last=1):
+                def make(seconds, replicas):
+                    return sample(
+                        start + timedelta(seconds=seconds), "W10", "cpu", seconds + 20, replicas
+                    )
+
+                rows = [make(-20, 1), make(-10, 1), at_start, make(10, last), make(20, last)]
+                path.write_text("\n".join(map(json.dumps, rows)))
+                read_windows(path, "W10", "cpu", start, start + timedelta(seconds=9), 1)
+
+            warm = sample(start, "W10", "cpu", 20, 1)
+            verify_start(warm)  # no scale event is still a valid observation
+            verify_start(warm, 2)
+            for invalid in (
+                sample(start, "W10", "cpu", 20, 2),
+                dict(warm, desired=dict(warm["desired"], values=[2])),
+                dict(warm, state="incomplete"),
+            ):
+                with (
+                    self.subTest(state=invalid["state"]),
+                    self.assertRaisesRegex(ValueError, "one warm"),
+                ):
+                    verify_start(invalid, 2)
+
     def test_physical_gate(self):
         for week in ("W10", "W17"):
             with self.subTest(week=week), tempfile.TemporaryDirectory() as name:
@@ -237,7 +267,24 @@ class TestPhysical(unittest.TestCase):
                 rec[item["kind"]] = attach(item["kind"] + ".json", json.dumps(item))
         for field in ("control_log", "fault_log"):
             rec[field] = attach(
-                field + ".json", json.dumps({"kind": field, "events": [{"state": 1}, {"state": 2}]})
+                field + ".json",
+                json.dumps(
+                    {
+                        "kind": field,
+                        "events": [
+                            {
+                                "utc": "2025-01-01T00:09:00Z",
+                                "condition": "unavailable",
+                                "values": {"active": 0},
+                            },
+                            {
+                                "utc": "2025-01-01T00:10:00Z",
+                                "condition": "restored",
+                                "values": {"active": 2},
+                            },
+                        ],
+                    }
+                ),
             )
         now = datetime(2025, 1, 1, 0, 1, tzinfo=UTC)
         observations = []
@@ -252,9 +299,15 @@ class TestPhysical(unittest.TestCase):
                     label = f"{arm}/{pattern}/{trial}"
                     base = label.replace("/", "-")
                     raw = base + ".jsonl"
-                    summary = fixture(root / raw, week, arm, pattern, now)
+                    summary = fixture(root / raw, week, arm, pattern, now, seed=16 + trial)
                     capture = [
-                        sample(now + timedelta(seconds=s), week, arm, i)
+                        sample(
+                            now + timedelta(seconds=s),
+                            week,
+                            arm,
+                            i,
+                            1 if week == "W10" and s <= 0 else 2,
+                        )
                         for i, s in enumerate((-10, 0, 10, 20))
                     ]
                     rec["operator_windows"].append(
@@ -309,6 +362,37 @@ class TestPhysical(unittest.TestCase):
                     check()
                 attach(path, original)
             self.assertTrue(check())
+        for log in ("fault_log", "control_log"):
+            source = rec[log]
+            original = (root / source).read_text()
+            for mutation in (
+                [{"x": 1}, {"x": 2}],
+                list(reversed(json.loads(original)["events"])),
+                [dict(e, values={"active": False}) for e in json.loads(original)["events"]],
+            ):
+                attach(source, json.dumps({"kind": log, "events": mutation}))
+                with self.subTest(field=log), self.assertRaisesRegex(ValueError, "incident"):
+                    check()
+            attach(source, original)
+        # The same trace in both repeats looks matched within a pair, yet
+        # fails to exercise the second independent repeat.
+        trial_two = next(w for w in rec["operator_windows"] if w["repeat"] == 2)
+        name = trial_two["traffic"]
+        original = (root / name).read_text()
+        begin = datetime.fromisoformat(
+            next(
+                json.loads(line)["start_utc"]
+                for line in original.splitlines()
+                if json.loads(line)["kind"] == "window"
+            )
+        )
+        for changed in (dict(seed=17), dict(seed=18, rate=3), dict(seed=18, count=10)):
+            (root / name).unlink()
+            fixture(root / name, week, trial_two["arm"], trial_two["pattern"], begin, **changed)
+            attach(name)
+            with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "schedule"):
+                check()
+        attach(name, original)
         observations[0]["value"] += 42
         attach("index.json", json.dumps(observations))
         with self.assertRaisesRegex(ValueError, "unreproducible"):

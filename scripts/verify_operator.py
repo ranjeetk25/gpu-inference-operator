@@ -13,6 +13,7 @@ def read_windows(path, week, arm, start, end, gpu_count):
     # Samples retain their original timestamps even during a failed scrape.
     previous, last, workers = {}, None, set()
     first = None
+    start_sample = None
     valid = missing = 0
     hits = queries = 0
     for line in path.read_text().splitlines():
@@ -24,6 +25,8 @@ def read_windows(path, week, arm, start, end, gpu_count):
         )
         last = when
         require(row["state"] in ("complete", "incomplete"), "unknown telemetry state")
+        if when <= start:
+            start_sample = row
         if row["state"] == "incomplete":
             # Deployment changes can briefly mask a scrape. Keep them visible.
             require(week == "W10", "two stable workers are required")
@@ -51,7 +54,46 @@ def read_windows(path, week, arm, start, end, gpu_count):
     require(missing <= 2 and missing * 4 <= valid, "excessive telemetry gaps")
     require(valid >= 3 and first <= start and last >= end, "telemetry does not bracket traffic")
     require(row["state"] == "complete", "capture a complete final sample")
+    if week == "W10":
+        require(
+            start_sample is not None
+            and start_sample["state"] == "complete"
+            and start_sample["desired"]["values"] == start_sample["available"]["values"] == [1],
+            "each scaling arm must start with one warm worker",
+        )
     return {"cache_hits": hits, "cache_queries": queries, "start": first, "end": last}
+
+
+def incident_times(body, field):
+    require(isinstance(body, dict) and body.get("kind") == field, "incorrect incident log")
+    events = body.get("events")
+    require(isinstance(events, list) and len(events) >= 2, "missing incident timeline")
+    times = []
+    for event in events:
+        require(
+            isinstance(event, dict)
+            and isinstance(event.get("utc"), str)
+            and isinstance(event.get("condition"), str)
+            and bool(event["condition"].strip())
+            and isinstance(event.get("values"), dict)
+            and bool(event["values"])
+            and all(
+                name.strip() and type(value) in (int, float) and math.isfinite(value)
+                for name, value in event["values"].items()
+            ),
+            "incident events need UTC, a condition and numeric measurements",
+        )
+        when = stamp(event["utc"])
+        require(not times or times[-1] < when, "incident events must be chronological")
+        times.append(when)
+    require(
+        any(
+            (e["condition"], e["values"]) != (events[0]["condition"], events[0]["values"])
+            for e in events[1:]
+        ),
+        "include a distinct incident observation",
+    )
+    return times[0], times[-1]
 
 
 def verify(root, key, record):
@@ -72,6 +114,7 @@ def verify(root, key, record):
     indexed = json.loads((root / record["observations"]).read_text())
     first = last = None
     traces, revisions = {}, {}
+    schedule = None
     seen, picker_ids, paths = set(), set(), set()
     order = {k: [] for k in patterns}
 
@@ -91,6 +134,12 @@ def verify(root, key, record):
         seen.add(label)
         order[pattern].append((trial, arm))
         result = replay(attached(w["traffic"]), week, arm, pattern)
+        shape = result["scheduled"], result["rate"]
+        schedule = schedule or shape
+        require(
+            result["seed"] == 16 + trial and schedule == shape,
+            "schedule requires seeds 17 then 18 and the same count and rate throughout",
+        )
         start, end = stamp(result["start_utc"]), stamp(result["end_utc"])
         require(start < end, "nonpositive window")
         require(
@@ -134,7 +183,7 @@ def verify(root, key, record):
             )
     for sequence in order.values():
         require(
-            [r[0] for r in sequence] == [1, 1, 2, 2] and sequence[0][1] == sequence[-1][1],
+            sequence == [(1, arms[0]), (1, arms[1]), (2, arms[1]), (2, arms[0])],
             "alternate control order",
         )
     require(week == "W10" or len(set(revisions.values())) == 2, "identical scorer configurations")
@@ -143,23 +192,15 @@ def verify(root, key, record):
             attached(record["allocated_cdi"]), attached(record["unallocated_cdi"])
         )
         first, last = min(first, cdi_start), max(last, cdi_end)
+    # Check structure and fit. The actual diagnosis still needs independent review.
+    for field in ("fault_log", "control_log"):
+        body = json.loads(attached(record[field]).read_text())
+        begin, finish = incident_times(body, field)
+        first, last = min(first, begin), max(last, finish)
     require(
         stamp(record["predicted_utc"]) < first <= last <= stamp(record["observed_utc"]),
         "captures must follow prediction and precede final observation",
     )
     minutes = min(record["spend"]["week_billed_minutes"], CAPS[week][0] - RESERVE[week])
     require((last - first).total_seconds() <= minutes * 60, "measurement invades export reserve")
-    # Structural validation cannot establish the provenance of a trace. Review
-    # the fault timeline and corroborating rollout and device details separately.
-    for field in ("fault_log", "control_log"):
-        body = json.loads(attached(record[field]).read_text())
-        require(
-            isinstance(body, dict)
-            and body.get("kind") == field
-            and isinstance(body.get("events"), list)
-            and len(body["events"]) >= 2
-            and all(isinstance(v, dict) and v for v in body["events"])
-            and any(v != body["events"][0] for v in body["events"][1:]),
-            "missing redacted observations for " + field,
-        )
     return True

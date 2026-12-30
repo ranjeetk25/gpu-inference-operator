@@ -79,6 +79,21 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "cleanup time"):
                     budget.validate(week, lease, end)
 
+    def test_billing_rounding_at_ist_month_boundary(self):
+        # Sunday 23:28 IST. A provider stop at 23:59 is still billed through 00:28.
+        start = datetime(2027, 1, 31, 17, 58, tzinfo=timezone.utc)
+        lease = dict(
+            self.lease,
+            started_utc=start.isoformat(),
+            provider_stop_utc=(start + timedelta(minutes=31)).isoformat(),
+            billing_increment_minutes=60,
+            month_prior_usd=24,
+        )
+        with self.assertRaisesRegex(ValueError, "cross-month"):
+            budget.validate(self.week, lease, start)
+        lease["billing_increment_minutes"] = 1
+        budget.validate(self.week, lease, start)
+
     def test_expiry_and_rounding(self):
         limit = budget.CAPS[self.week][0]
         self.lease.update(
