@@ -127,27 +127,47 @@
   "W18-B": {
     "scope": "local",
     "type": "Code+Tests",
-    "required": []
+    "required": [
+      "evidence/redacted/W18-B/change.diff",
+      "evidence/redacted/W18-B/runs.json"
+    ],
+    "handoff": true
   },
   "W18-C": {
     "scope": "local",
     "type": "ADR/Writeup",
-    "required": []
+    "required": [
+      "evidence/redacted/W18-C/change.diff",
+      "evidence/redacted/W18-C/runs.json"
+    ],
+    "handoff": true
   },
   "W19-A": {
     "scope": "local",
     "type": "Code+Tests",
-    "required": []
+    "required": [
+      "evidence/redacted/W19-A/change.diff",
+      "evidence/redacted/W19-A/runs.json"
+    ],
+    "handoff": true
   },
   "W19-B": {
     "scope": "local",
     "type": "Code+Tests",
-    "required": []
+    "required": [
+      "evidence/redacted/W19-B/change.diff",
+      "evidence/redacted/W19-B/runs.json"
+    ],
+    "handoff": true
   },
   "W19-C": {
     "scope": "local",
     "type": "Upstream-PR",
-    "required": []
+    "required": [
+      "evidence/redacted/W19-C/change.diff",
+      "evidence/redacted/W19-C/runs.json"
+    ],
+    "handoff": true
   },
   "W20-A": {
     "scope": "local",

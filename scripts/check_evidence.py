@@ -157,6 +157,10 @@ def verify(root, key, rules):
         from verify_operator import verify as verify_physical
 
         verify_physical(root, key, record)
+    if rule.get("handoff"):
+        from verify_handoff import verify as verify_handoff
+
+        verify_handoff(root, key, record)
     if rule["type"] == "Upstream-PR":
         require(
             re.fullmatch(

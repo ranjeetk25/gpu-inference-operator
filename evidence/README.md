@@ -9,7 +9,7 @@ Look up the key in [contract.json](contract.json). Run `./scripts/check.sh Wxx-A
 | Keys | Contents |
 |---|---|
 | `issue`, `scope`, `type` | Exact key, scope and type from the contract. A local analysis of earlier hardware data must reference that original capture. |
-| `commit` | Full lower-case SHA of the tested code, in the history of HEAD. Attach observations in a later commit. |
+| `commit` | Full lower-case SHA of the tested local checkout in the history of HEAD. For a separate upstream contribution use the local tracking revision here and supply both upstream revisions separately. Attach observations in a later commit. |
 | `predicted_utc`, `observed_utc` | ISO 8601 UTC strings in that order. Save the prediction before the experiment. |
 | `prediction`, `control`, `failure`, `restored` | Specific, distinct descriptions with inputs, a numerical bound, observed units, a negative case, and the recovery check. |
 | `command`, `teardown` | Exact reproduction command without credentials, then what was removed and how you checked. |
@@ -19,6 +19,8 @@ Look up the key in [contract.json](contract.json). Run `./scripts/check.sh Wxx-A
 For `Benchmark-JSON` and all `physical-gpu` packets, set `observations` to the path of a JSON array. Include at least two arms. Each observation has `arm`, `metric`, `unit`, numeric `value` and `raw`, a path to its original capture. Hash both index and raw files. Retain failures, censored requests, sample counts and the exact aggregation code. Provide the raw format expected by the repository. The observation index is a companion.
 
 Physical runs additionally require `hardware` with `sku`, integer `gpu_count`, `driver`, `cuda`, `engine` and `allocation` strings describing versions and partitioning. For serving include `model_revision` and `precision` matching the primary 8B BF16 lane. Attach a sanitized `spend` object with `week_billed_minutes`, `peak_host_usd_per_hour`, `week_usd`, `month_usd`, integer `resources_remaining` (zero) and `provider_termination_verified` (true). Use cumulative figures, including shared sessions. Keep invoices and provider identifiers private.
+
+For W18-B through W19-C, also follow [the separate upstream history and evidence rules](../docs/upstream.md).
 
 For `Upstream-PR` include `url` and `state` (`draft`, `open`, `merged` or `closed`). Add the full `merge_commit` only for a merge. A proposal stays in the local backlog. The check is structural. A reviewer still needs to inspect the upstream state, raw data, scope and conclusions. Passing never publishes or closes an issue.
 

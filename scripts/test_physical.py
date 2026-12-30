@@ -4,12 +4,13 @@ import hashlib
 import json
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from check_evidence import ROOT, verify
 from observe import QUERIES, validate_sample
+from verify_cdi import verify_pair
 
 
 def sample(when, week="W17", arm="prefix", n=0):
@@ -34,9 +35,135 @@ def sample(when, week="W17", arm="prefix", n=0):
     return row
 
 
+def cdi_pair(jit=False):
+    """Transient schema exercise. Neither branch describes a hardware run."""
+    names = ["nvidia.com/gpu=mig-1"]
+    spec = {
+        "dirs": ["/etc/cdi", "/var/run/cdi"],
+        "source": "nri-edits" if jit else "nvidia-ctk-cdi-list",
+        "listed": None if jit else names,
+    }
+    common = {
+        "node": "node-1",
+        "image_sha256": hashlib.sha256(b"test image").hexdigest(),
+        "runtime": "containerd",
+        "handler": "runc",
+        "injection": "jit-cdi" if jit else "persistent-cdi",
+        "spec": spec,
+        "probe": "torch-cuda-tensor",
+    }
+    return (
+        dict(
+            common,
+            kind="allocated_cdi",
+            utc="2025-01-01T00:00:10Z",
+            allocated=names,
+            resolved=names,
+            device_nodes=["/dev/nvidia0", "/dev/nvidiactl"],
+            mounts=["libcuda.so.1"],
+            access=True,
+            probe_result="success",
+        ),
+        dict(
+            common,
+            kind="unallocated_cdi",
+            utc="2025-01-01T00:00:20Z",
+            allocated=[],
+            resolved=[],
+            device_nodes=[],
+            mounts=[],
+            access=False,
+            probe_result="no-device",
+        ),
+    )
+
+
+class TestCDI(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.paths = [Path(tmp.name) / f"{i}.json" for i in range(2)]
+
+    def replay(self, granted, denied):
+        for path, item in zip(self.paths, (granted, denied)):
+            path.write_text(json.dumps(item))
+        return verify_pair(*self.paths)
+
+    def test_persistent_and_jit(self):
+        for jit in (False, True):
+            granted, denied = cdi_pair(jit)
+            start, end = self.replay(granted, denied)
+            self.assertEqual((end - start).total_seconds(), 10)
+            self.replay(granted, dict(denied, probe_result="access-denied"))
+            with self.assertRaisesRegex(ValueError, "swapped"):
+                self.replay(denied, granted)
+
+    def test_missing_unredacted_or_ambiguous_evidence(self):
+        granted, denied = cdi_pair()
+        for field in granted:
+            incomplete = granted.copy()
+            del incomplete[field]
+            with self.subTest(missing=field), self.assertRaises(ValueError):
+                self.replay(incomplete, denied)
+        for mutation in (
+            {"raw_pod": "private"},
+            {"node": "host.internal"},
+            {"handler": ""},
+            {"runtime": "unknown"},
+            {"injection": "legacy"},
+            {"access": 1},
+            {"access": False},
+            {"probe_result": "no-device"},
+            {"resolved": []},
+            {"resolved": granted["resolved"] + ["nvidia.com/gpu=2"]},
+            {"allocated": granted["allocated"] * 2},
+            {"resolved": ["nvidia.com/gpu=GPU-unredacted"]},
+            {"device_nodes": ["/dev/nvidiactl"]},
+            {"device_nodes": []},
+            {"mounts": ["/host/private"]},
+            {"mounts": []},
+            {"mounts": [{}]},
+            {"spec": dict(granted["spec"], listed=["nvidia.com/gpu=2"])},
+            {"spec": dict(granted["spec"], dirs=["/home/operator"])},
+            {"spec": dict(granted["spec"], token="private")},
+            {"utc": "2025-01-01T00:00:10"},
+        ):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.replay(dict(granted, **mutation), denied)
+        self.replay(granted, denied)
+        text = self.paths[0].read_text()
+        self.paths[0].write_text('{"access":false,' + text[1:])
+        with self.assertRaisesRegex(ValueError, "duplicate CDI"):
+            verify_pair(*self.paths)
+
+    def test_contaminated_or_unmatched_control(self):
+        granted, denied = cdi_pair()
+        for mutation in (
+            {"access": True},
+            {"access": 0},
+            {"probe_result": "timeout"},
+            {"probe": "cuda-memset"},
+            {"node": "node-2"},
+            {"handler": "nvidia"},
+            {"image_sha256": "b" * 64},
+            {"spec": dict(denied["spec"], dirs=["/run/cdi"])},
+            {k: granted[k] for k in ("allocated", "resolved")},
+            {"resolved": granted["resolved"]},
+            {"device_nodes": granted["device_nodes"]},
+            {"mounts": granted["mounts"]},
+        ):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                self.replay(granted, dict(denied, **mutation))
+        jit_granted, jit_denied = cdi_pair(True)
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            self.replay(granted, jit_denied)
+        with self.assertRaisesRegex(ValueError, "just-in-time"):
+            self.replay(dict(jit_granted, spec=granted["spec"]), jit_denied)
+
+
 class TestPhysical(unittest.TestCase):
     def test_partial_and_sentinel(self):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         validate_sample(sample(now))
         for key, mutate in (
             ("gpu_ratio", lambda v: v.update(values=[9.22e18])),
@@ -61,43 +188,43 @@ class TestPhysical(unittest.TestCase):
         key = week + "-C"
         (root / "evidence").mkdir()
         rules = json.loads((ROOT / "evidence/contract.json").read_text())
-        rec = dict(
-            issue=key,
-            type="Benchmark-JSON",
-            scope="physical-gpu",
-            commit="1" * 40,
-            predicted_utc="2025-01-01T00:00:00Z",
-            observed_utc="2025-01-01T01:00:00Z",
-            prediction="latency under a second",
-            control="healthy sample windows",
-            failure="withdraw the target",
-            restored="healthy after rollback",
-            command="isolated test call",
-            teardown="all workers stopped",
-            redacted=True,
-            teardown_verified=True,
-            artifacts={},
-            observations="index.json",
-            operator_windows=[],
-            hardware=dict(
-                sku="H100 80 GB",
-                driver="610.1",
-                cuda="13.2",
-                engine="vLLM 0.36.0",
-                allocation="two MIG slices",
-                gpu_count=1,
-                precision="BF16",
-                model_revision="b968826d9c46dd6066d109eabc6255188de91218",
-            ),
-            spend=dict(
-                week_billed_minutes=50,
-                peak_host_usd_per_hour=4,
-                week_usd=4,
-                month_usd=4,
-                resources_remaining=0,
-                provider_termination_verified=True,
-            ),
-        )
+        rec = {
+            "issue": key,
+            "type": "Benchmark-JSON",
+            "scope": "physical-gpu",
+            "commit": "1" * 40,
+            "predicted_utc": "2025-01-01T00:00:00Z",
+            "observed_utc": "2025-01-01T01:00:00Z",
+            "prediction": "latency under a second",
+            "control": "healthy sample windows",
+            "failure": "withdraw the target",
+            "restored": "healthy after rollback",
+            "command": "isolated test call",
+            "teardown": "all workers stopped",
+            "redacted": True,
+            "teardown_verified": True,
+            "artifacts": {},
+            "observations": "index.json",
+            "operator_windows": [],
+            "hardware": {
+                "sku": "H100 80 GB",
+                "driver": "610.1",
+                "cuda": "13.2",
+                "engine": "vLLM 0.36.0",
+                "allocation": "two MIG slices",
+                "gpu_count": 1,
+                "precision": "BF16",
+                "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+            },
+            "spend": {
+                "week_billed_minutes": 50,
+                "peak_host_usd_per_hour": 4,
+                "week_usd": 4,
+                "month_usd": 4,
+                "resources_remaining": 0,
+                "provider_termination_verified": True,
+            },
+        }
 
         def attach(path, content=None):
             if content is not None:
@@ -105,14 +232,14 @@ class TestPhysical(unittest.TestCase):
             rec["artifacts"][path] = hashlib.sha256((root / path).read_bytes()).hexdigest()
             return path
 
-        logs = ["control_log", "fault_log"]
         if week == "W10":
-            logs += ["allocated_cdi", "unallocated_cdi"]
-        for field in logs:
+            for item in cdi_pair():
+                rec[item["kind"]] = attach(item["kind"] + ".json", json.dumps(item))
+        for field in ("control_log", "fault_log"):
             rec[field] = attach(
                 field + ".json", json.dumps({"kind": field, "events": [{"state": 1}, {"state": 2}]})
             )
-        now = datetime(2025, 1, 1, 0, 1, tzinfo=timezone.utc)
+        now = datetime(2025, 1, 1, 0, 1, tzinfo=UTC)
         observations = []
         arms, patterns = (
             (["cpu", "queue"], ["unique"])
@@ -131,24 +258,30 @@ class TestPhysical(unittest.TestCase):
                         for i, s in enumerate((-10, 0, 10, 20))
                     ]
                     rec["operator_windows"].append(
-                        dict(
-                            arm=arm,
-                            pattern=pattern,
-                            repeat=trial,
-                            traffic=attach(raw),
-                            metrics=attach(
+                        {
+                            "arm": arm,
+                            "pattern": pattern,
+                            "repeat": trial,
+                            "traffic": attach(raw),
+                            "metrics": attach(
                                 base + "-metrics.jsonl", "\n".join(map(json.dumps, capture))
                             ),
-                            backends=attach(
+                            "backends": attach(
                                 base + ".json", json.dumps({"a": summary["completed"] - 1, "b": 1})
                             ),
-                            config_sha256=hashlib.sha256(arm.encode()).hexdigest(),
-                            picker_sha256=hashlib.sha256(base.encode()).hexdigest(),
-                        )
+                            "config_sha256": hashlib.sha256(arm.encode()).hexdigest(),
+                            "picker_sha256": hashlib.sha256(base.encode()).hexdigest(),
+                        }
                     )
                     for field, unit in (("ttft_p95_ms", "ms"), ("goodput_rps", "req/s")):
                         observations.append(
-                            dict(raw=raw, arm=label, metric=field, value=summary[field], unit=unit)
+                            {
+                                "raw": raw,
+                                "arm": label,
+                                "metric": field,
+                                "value": summary[field],
+                                "unit": unit,
+                            }
                         )
                     now += timedelta(seconds=50)
         attach("index.json", json.dumps(observations))
@@ -160,6 +293,22 @@ class TestPhysical(unittest.TestCase):
                 return verify(root, key, rules)
 
         self.assertTrue(check())
+        if week == "W10":
+            granted, denied = cdi_pair()
+            for mutation, message in (
+                ({"kind": "allocated_cdi", "events": [{"x": 1}, {"x": 1}]}, "CDI fields"),
+                (dict(granted, utc=rec["predicted_utc"]), "follow prediction"),
+                (dict(granted, utc="2025-01-01T00:58:00Z"), "export reserve"),
+                (dict(denied, access=True), "negative control"),
+                (dict(denied, handler="nvidia"), "unmatched CDI"),
+            ):
+                path = rec[mutation["kind"]]
+                original = (root / path).read_text()
+                attach(path, json.dumps(mutation))
+                with self.subTest(change=message), self.assertRaisesRegex(ValueError, message):
+                    check()
+                attach(path, original)
+            self.assertTrue(check())
         observations[0]["value"] += 42
         attach("index.json", json.dumps(observations))
         with self.assertRaisesRegex(ValueError, "unreproducible"):

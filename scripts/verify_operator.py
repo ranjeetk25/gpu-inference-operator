@@ -6,6 +6,7 @@ import re
 
 from budget import CAPS, RESERVE, require, stamp
 from observe import WORKERS, validate_sample
+from verify_cdi import verify_pair
 
 
 def read_windows(path, week, arm, start, end, gpu_count):
@@ -137,26 +138,28 @@ def verify(root, key, record):
             "alternate control order",
         )
     require(week == "W10" or len(set(revisions.values())) == 2, "identical scorer configurations")
+    if week == "W10":
+        cdi_start, cdi_end = verify_pair(
+            attached(record["allocated_cdi"]), attached(record["unallocated_cdi"])
+        )
+        first, last = min(first, cdi_start), max(last, cdi_end)
     require(
         stamp(record["predicted_utc"]) < first <= last <= stamp(record["observed_utc"]),
-        "windows must follow prediction and precede final observation",
+        "captures must follow prediction and precede final observation",
     )
     minutes = min(record["spend"]["week_billed_minutes"], CAPS[week][0] - RESERVE[week])
     require((last - first).total_seconds() <= minutes * 60, "measurement invades export reserve")
     # Structural validation cannot establish the provenance of a trace. Review
     # the fault timeline and corroborating rollout and device details separately.
-    for field in (
-        ("fault_log", "control_log", "allocated_cdi", "unallocated_cdi")
-        if week == "W10"
-        else ("fault_log", "control_log")
-    ):
+    for field in ("fault_log", "control_log"):
         body = json.loads(attached(record[field]).read_text())
         require(
             isinstance(body, dict)
             and body.get("kind") == field
             and isinstance(body.get("events"), list)
             and len(body["events"]) >= 2
-            and all(isinstance(v, dict) and v for v in body["events"]),
+            and all(isinstance(v, dict) and v for v in body["events"])
+            and any(v != body["events"][0] for v in body["events"][1:]),
             "missing redacted observations for " + field,
         )
     return True
