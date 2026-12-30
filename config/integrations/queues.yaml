@@ -1,0 +1,80 @@
+# Administrator examples for a disposable cluster. No node is modified.
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: Topology
+metadata: {name: rack-host}
+spec:
+  levels:
+  - nodeLabel: lab.ranjeetkumar.org/rack
+  - nodeLabel: kubernetes.io/hostname
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ResourceFlavor
+metadata: {name: mixed-mig}
+spec:
+  nodeLabels:
+    lab.ranjeetkumar.org/gpu: mixed
+  topologyName: rack-host
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata: {name: latency}
+value: 100
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: WorkloadPriorityClass
+metadata: {name: batch}
+value: 10
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata: {name: interactive}
+spec:
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: lab
+  cohortName: gpu-lab
+  queueingStrategy: BestEffortFIFO
+  preemption:
+    reclaimWithinCohort: LowerPriority
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+  - coveredResources: ["cpu", "memory", "nvidia.com/mig-3g.40gb"]
+    flavors:
+    - name: mixed-mig
+      resources:
+      - {name: cpu, nominalQuota: "4", borrowingLimit: "4"}
+      - {name: memory, nominalQuota: 24Gi, borrowingLimit: 24Gi}
+      - {name: nvidia.com/mig-3g.40gb, nominalQuota: "1", borrowingLimit: "1"}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata: {name: interactive, namespace: lab}
+spec:
+  clusterQueue: interactive
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: ClusterQueue
+metadata: {name: batch}
+spec:
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: tenant-b
+  cohortName: gpu-lab
+  queueingStrategy: BestEffortFIFO
+  preemption:
+    reclaimWithinCohort: LowerPriority
+    withinClusterQueue: LowerPriority
+  resourceGroups:
+  - coveredResources: ["cpu", "memory", "nvidia.com/mig-3g.40gb"]
+    flavors:
+    - name: mixed-mig
+      resources:
+      - {name: cpu, nominalQuota: "4", borrowingLimit: "4"}
+      - {name: memory, nominalQuota: 24Gi, borrowingLimit: 24Gi}
+      - {name: nvidia.com/mig-3g.40gb, nominalQuota: "1", borrowingLimit: "1"}
+---
+apiVersion: kueue.x-k8s.io/v1beta2
+kind: LocalQueue
+metadata: {name: batch, namespace: tenant-b}
+spec:
+  clusterQueue: batch

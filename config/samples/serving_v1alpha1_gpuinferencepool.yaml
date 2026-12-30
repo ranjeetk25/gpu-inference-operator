@@ -1,0 +1,13 @@
+apiVersion: serving.ranjeetkumar.org/v1alpha1
+kind: GPUInferencePool
+metadata:
+  namespace: lab
+  name: dense
+spec:
+  model: Qwen/Qwen3-8B
+  replicas: 1
+  migProfile: 3g.40gb
+  queue: interactive
+  priority: latency
+  requiredTopology: kubernetes.io/hostname
+  autoscale: false

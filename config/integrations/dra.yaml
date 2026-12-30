@@ -1,0 +1,23 @@
+# Schema example. Substitute a real test-driver DeviceClass for allocation.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: one-test-gpu
+  namespace: lab
+spec:
+  spec:
+    devices:
+      requests:
+      - name: single
+        exactly:
+          deviceClassName: gpu.example.com
+          allocationMode: ExactCount
+          count: 1
+---
+apiVersion: serving.ranjeetkumar.org/v1alpha1
+kind: GPUInferencePool
+metadata: {name: claim-smoke, namespace: lab}
+spec:
+  model: Qwen/Qwen3-0.6B
+  replicas: 1
+  claimTemplate: one-test-gpu

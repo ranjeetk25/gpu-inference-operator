@@ -1,0 +1,4 @@
+# Load a local build in a disposable cluster first. Supply a verified digest for releases.
+image: gpu-inference-operator:dev
+imagePullPolicy: Never
+prometheusURL: ""

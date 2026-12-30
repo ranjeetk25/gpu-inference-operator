@@ -1,0 +1,16 @@
+# Override both lists to remove just the prefix scorer.
+router:
+  epp:
+    pluginsConfig:
+      plugins:
+      - type: single-profile-handler
+      - type: decode-filter
+      - type: load-aware-scorer
+      - type: max-score-picker
+      schedulingProfiles:
+      - name: default
+        plugins:
+        - pluginRef: decode-filter
+        - pluginRef: load-aware-scorer
+          weight: 1
+        - pluginRef: max-score-picker

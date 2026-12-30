@@ -1,0 +1,37 @@
+# llm-d-router v1.1.0 gateway chart. Release dense, namespace lab.
+router:
+  inferencePool:
+    create: true
+    failureMode: FailClose
+  modelServers:
+    type: vllm
+    matchLabels:
+      serving.ranjeetkumar.org/pool: dense
+    targetPorts:
+    - number: 8000
+  epp:
+    replicas: 1
+    image:
+      digest: sha256:66cac0fba6de24a582e3cc8b1bd5d4b803da8dbfcb78aec08fb1192faff60940
+    pluginsConfig:
+      apiVersion: llm-d.ai/v1
+      kind: EndpointPickerConfig
+      plugins:
+      - type: single-profile-handler
+      - type: decode-filter
+      - type: prefix-cache-scorer
+      - type: load-aware-scorer
+      - type: max-score-picker
+      schedulingProfiles:
+      - name: default
+        plugins:
+        - pluginRef: decode-filter
+        - pluginRef: prefix-cache-scorer
+          weight: 1
+        - pluginRef: load-aware-scorer
+          weight: 1
+        - pluginRef: max-score-picker
+httpRoute:
+  create: true
+  inferenceGatewayName: inference-gateway
+  requestTimeout: 120s

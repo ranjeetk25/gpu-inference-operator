@@ -1,0 +1,167 @@
+{
+  "W05-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W05-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W05-C": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W06-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W06-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W06-C": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W07-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W07-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W07-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W08-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W08-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W08-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W09-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W09-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W09-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W10-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W10-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W10-C": {
+    "scope": "physical-gpu",
+    "type": "Benchmark-JSON",
+    "required": []
+  },
+  "W11-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W11-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W11-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W17-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W17-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W17-C": {
+    "scope": "physical-gpu",
+    "type": "Benchmark-JSON",
+    "required": []
+  },
+  "W18-A": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W18-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W18-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W19-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W19-B": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W19-C": {
+    "scope": "local",
+    "type": "Upstream-PR",
+    "required": []
+  },
+  "W20-A": {
+    "scope": "local",
+    "type": "Code+Tests",
+    "required": []
+  },
+  "W20-B": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  },
+  "W20-C": {
+    "scope": "local",
+    "type": "ADR/Writeup",
+    "required": []
+  }
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "keda",
+    "url": "https://raw.githubusercontent.com/kedacore/keda/v2.21.2/config/crd/bases/keda.sh_scaledobjects.yaml",
+    "sha256": "af35555862a83933b074af14ad439c4b4ceabaf4daa3e9338e9b23e36d308d80"
+  },
+  {
+    "name": "pool",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api-inference-extension/v1.6.2/config/crd/bases/inference.networking.k8s.io_inferencepools.yaml",
+    "sha256": "ff84d3d3b1fbd48ddeb0a2646bba9f008f1692871417dfca30a29a625258e19b"
+  },
+  {
+    "name": "httproute",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/gateway-api/v1.7.1/config/crd/standard/gateway.networking.k8s.io_httproutes.yaml",
+    "sha256": "2aea983654494e1e83a61c8550dfe73d8c02c8e30d4a263f31ba2005f2d9c50f"
+  },
+  {
+    "name": "localqueues",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_localqueues.yaml",
+    "sha256": "fdf4d4d00257afb816e9c440594d155afa548fd54fa2a3eebb057b815d32203a"
+  },
+  {
+    "name": "clusterqueues",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_clusterqueues.yaml",
+    "sha256": "76ae430bb39a1684a3c33e62c2b6f346accc847253178abbb5350117bf32768c"
+  },
+  {
+    "name": "topologies",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_topologies.yaml",
+    "sha256": "73cd64fb5a7cb8e2efb9d0d2114e309b09fc79355fe6245c4a716424a05e25e9"
+  },
+  {
+    "name": "resourceflavors",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_resourceflavors.yaml",
+    "sha256": "6088ce5cb75da6ced497ef3f900695fa70219124721ca6def3217bf497d655a0"
+  },
+  {
+    "name": "workloadpriorityclasses",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_workloadpriorityclasses.yaml",
+    "sha256": "30f8c90cd84b0e3cbb0161675e9f76df7851ba581342b3ae1e6e26cb03ee802e"
+  },
+  {
+    "name": "workloads",
+    "url": "https://raw.githubusercontent.com/kubernetes-sigs/kueue/v0.21.2/config/components/crd/bases/kueue.x-k8s.io_workloads.yaml",
+    "sha256": "f5c3ee56a832660294eb5ca06506674f1feed0a81046a9d81e5e155994d67a23"
+  }
+]

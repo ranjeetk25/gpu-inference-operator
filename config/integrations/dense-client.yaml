@@ -1,0 +1,15 @@
+# Internal Service for W10. Use its cluster DNS from a lab client in this namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dense-client
+  namespace: lab
+spec:
+  type: ClusterIP
+  selector:
+    serving.ranjeetkumar.org/pool: dense
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP

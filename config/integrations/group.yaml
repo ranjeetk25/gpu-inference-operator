@@ -1,0 +1,29 @@
+# For a simulated cluster only. Start suspended. Request two slots in one rack.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: locality
+  namespace: tenant-b
+  labels:
+    kueue.x-k8s.io/queue-name: batch
+    kueue.x-k8s.io/priority-class: batch
+spec:
+  suspend: true
+  parallelism: 2
+  completions: 2
+  backoffLimit: 0
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      annotations:
+        kueue.x-k8s.io/podset-required-topology: lab.ranjeetkumar.org/rack
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+      - name: reserve
+        image: golang:1.26.5@sha256:705e964a93a2fd2e75c7d59bb7d781b57e30f12293ffde5175c69229e18fb678
+        command: ["/bin/sleep","60"]
+        resources:
+          requests: {cpu: "1", memory: 128Mi, nvidia.com/mig-3g.40gb: "1"}
+          limits: {memory: 128Mi, nvidia.com/mig-3g.40gb: "1"}
